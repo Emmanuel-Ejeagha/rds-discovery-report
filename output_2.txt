@@ -1,0 +1,347 @@
+emma@EmmyLite:~/CloudMaxta/Payment-switch$ cat > ~/CloudMaxta/paymentswitch-aws/03-create-security-groups.sh <<'SCRIPT'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+REGION="us-east-1"
+VPC_ID="vpc-09488109b43770a33"
+
+ensure_sg() {
+  local name="$1"
+  local description="$2"
+  local id
+
+  id=$(aws ec2 describe-security-groups \
+    --region "$REGION" \
+    --filters "Name=vpc-id,Values=$VPC_ID" "Name=tag:Name,Values=$name" \
+    --query 'SecurityGroups[0].GroupId' \
+    --output text)
+
+  if [[ "$id" == "None" || -z "$id" ]]; then
+    id=$(aws ec2 create-security-group \
+      --region "$REGION" \
+      --vpc-id "$VPC_ID" \
+      --group-name "$name" \
+      --description "$description" \
+      --tag-specifications "ResourceType=security-group,Tags=[{Key=Name,Value=$name},{Key=Project,Value=PaymentSwitch},{Key=Environment,Value=Production}]" \
+      --query 'GroupId' \
+      --output text)
+    echo "Created $name: $id" >&2
+  else
+    echo "Reusing $name: $id" >&2
+  fi
+
+  printf '%s' "$id"
+}
+
+allow_tcp() {
+  local sg="$1"
+  local port="$2"
+  local source="$3"
+  local output
+
+  if output=$(aws ec2 authorize-security-group-ingress \
+      --region "$REGION" \
+      --group-id "$sg" \
+      --protocol tcp \
+      --port "$port" \
+      --source-group "$source" 2>&1); then
+    echo "Added TCP $port rule to $sg"
+  elif grep -q "InvalidPermission.Duplicate" <<< "$output"; then
+    echo "TCP $port rule already exists on $sg"
+  else
+    echo "$output" >&2
+    return 1
+  fi
+}
+
+allow_cidr() {
+  local sg="$1"
+  local port="$2"
+  local cidr="$3"
+  local output
+
+  if output=$(aws ec2 authorize-security-group-ingress \
+      --region "$REGION" \
+      --group-id "$sg" \
+      --protocol tcp \
+      --port "$port" \
+      --cidr "$cidr" 2>&1); then
+    echo "Added TCP $port from $cidr to $sg"
+  elif grep -q "InvalidPermission.Duplicate" <<< "$output"; then
+    echo "TCP $port rule already exists on $sg"
+  else
+    echo "$output" >&2
+    return 1
+  fi
+}
+
+ALB_SG=$(ensure_sg "paymentswitch-alb-sg" "Public Application Load Balancer")
+ECS_SG=$(ensure_sg "paymentswitch-ecs-sg" "Private ECS application tasks")
+RDS_SG=$(ensure_sg "paymentswitch-rds-sg" "Private PostgreSQL database")
+MQ_SG=$(ensure_sg "paymentswitch-mq-sg" "Private RabbitMQ broker")
+
+# Public ALB entry points
+allow_cidr "$ALB_SG" 80 "0.0.0.0/0"
+allow_cidr "$ALB_SG" 443 "0.0.0.0/0"
+
+# ALB -> Nginx; ECS service-to-service communication
+allow_tcp "$ECS_SG" 80 "$ALB_SG"
+for port in 8080 5001 3000 3001; do
+  allow_tcp "$ECS_SG" "$port" "$ECS_SG"
+done
+
+# ECS -> PostgreSQL
+allow_tcp "$RDS_SG" 5432 "$ECS_SG"
+
+# ECS -> Amazon MQ RabbitMQ TLS
+allow_tcp "$MQ_SG" 5671 "$ECS_SG"
+
+echo
+echo "===== PaymentSwitch security group IDs ====="
+printf 'ALB_SG=%s\nECS_SG=%s\nRDS_SG=%s\nMQ_SG=%s\n' \
+  "$ALB_SG" "$ECS_SG" "$RDS_SG" "$MQ_SG"
+
+echo
+echo "===== Security group configuration complete ====="
+SCRIPT
+
+chmod +x ~/CloudMaxta/paymentswitch-aws/03-create-security-groups.sh
+
+~/CloudMaxta/paymentswitch-aws/03-create-security-groups.sh
+Reusing paymentswitch-alb-sg: sg-07feb5686a734b145
+Created paymentswitch-ecs-sg: sg-042b611cbf4fb8e8b
+Created paymentswitch-rds-sg: sg-0da2e8bc2fdb9d9e1
+Created paymentswitch-mq-sg: sg-0f62bdb54f099a8e0
+TCP 80 rule already exists on sg-07feb5686a734b145
+Added TCP 443 from 0.0.0.0/0 to sg-07feb5686a734b145
+Added TCP 80 rule to sg-042b611cbf4fb8e8b
+Added TCP 8080 rule to sg-042b611cbf4fb8e8b
+Added TCP 5001 rule to sg-042b611cbf4fb8e8b
+Added TCP 3000 rule to sg-042b611cbf4fb8e8b
+Added TCP 3001 rule to sg-042b611cbf4fb8e8b
+Added TCP 5432 rule to sg-0da2e8bc2fdb9d9e1
+Added TCP 5671 rule to sg-0f62bdb54f099a8e0
+
+===== PaymentSwitch security group IDs =====
+ALB_SG=sg-07feb5686a734b145
+ECS_SG=sg-042b611cbf4fb8e8b
+RDS_SG=sg-0da2e8bc2fdb9d9e1
+MQ_SG=sg-0f62bdb54f099a8e0
+
+===== Security group configuration complete =====
+emma@EmmyLite:~/CloudMaxta/Payment-switch$ aws ec2 describe-security-groups \
+  --region us-east-1 \
+  --filters "Name=vpc-id,Values=vpc-09488109b43770a33" \
+  --query 'SecurityGroups[].{Name:GroupName,ID:GroupId,Ingress:IpPermissions[].{Protocol:IpProtocol,From:FromPort,To:ToPort,Groups:UserIdGroupPairs[].GroupId,CIDRs:IpRanges[].CidrIp}}' \
+  --output json
+[
+    {
+        "Name": "paymentswitch-nginx-sg",
+        "ID": "sg-06255f481fdcf38db",
+        "Ingress": [
+            {
+                "Protocol": "tcp",
+                "From": 80,
+                "To": 80,
+                "Groups": [
+                    "sg-07feb5686a734b145",
+                    "sg-07037ecf0eed334a3"
+                ],
+                "CIDRs": []
+            }
+        ]
+    },
+    {
+        "Name": "paymentswitch-data-sg",
+        "ID": "sg-0023236e06aeaed1e",
+        "Ingress": [
+            {
+                "Protocol": "tcp",
+                "From": 5432,
+                "To": 5432,
+                "Groups": [
+                    "sg-002eab3704e8d2c28"
+                ],
+                "CIDRs": []
+            },
+            {
+                "Protocol": "tcp",
+                "From": 5672,
+                "To": 5672,
+                "Groups": [
+                    "sg-002eab3704e8d2c28"
+                ],
+                "CIDRs": []
+            }
+        ]
+    },
+    {
+        "Name": "default",
+        "ID": "sg-08043ff94d1a226d3",
+        "Ingress": [
+            {
+                "Protocol": "-1",
+                "From": null,
+                "To": null,
+                "Groups": [
+                    "sg-08043ff94d1a226d3"
+                ],
+                "CIDRs": []
+            }
+        ]
+    },
+    {
+        "Name": "paymentswitch-mq-sg",
+        "ID": "sg-0f62bdb54f099a8e0",
+        "Ingress": [
+            {
+                "Protocol": "tcp",
+                "From": 5671,
+                "To": 5671,
+                "Groups": [
+                    "sg-042b611cbf4fb8e8b"
+                ],
+                "CIDRs": []
+            }
+        ]
+    },
+    {
+        "Name": "paymentswitch-web-sg",
+        "ID": "sg-07037ecf0eed334a3",
+        "Ingress": [
+            {
+                "Protocol": "tcp",
+                "From": 3001,
+                "To": 3001,
+                "Groups": [
+                    "sg-06255f481fdcf38db"
+                ],
+                "CIDRs": []
+            },
+            {
+                "Protocol": "tcp",
+                "From": 3000,
+                "To": 3000,
+                "Groups": [
+                    "sg-06255f481fdcf38db"
+                ],
+                "CIDRs": []
+            }
+        ]
+    },
+    {
+        "Name": "paymentswitch-rds-sg",
+        "ID": "sg-0da2e8bc2fdb9d9e1",
+        "Ingress": [
+            {
+                "Protocol": "tcp",
+                "From": 5432,
+                "To": 5432,
+                "Groups": [
+                    "sg-042b611cbf4fb8e8b"
+                ],
+                "CIDRs": []
+            }
+        ]
+    },
+    {
+        "Name": "paymentswitch-ecs-sg",
+        "ID": "sg-042b611cbf4fb8e8b",
+        "Ingress": [
+            {
+                "Protocol": "tcp",
+                "From": 80,
+                "To": 80,
+                "Groups": [
+                    "sg-07feb5686a734b145"
+                ],
+                "CIDRs": []
+            },
+            {
+                "Protocol": "tcp",
+                "From": 8080,
+                "To": 8080,
+                "Groups": [
+                    "sg-042b611cbf4fb8e8b"
+                ],
+                "CIDRs": []
+            },
+            {
+                "Protocol": "tcp",
+                "From": 3001,
+                "To": 3001,
+                "Groups": [
+                    "sg-042b611cbf4fb8e8b"
+                ],
+                "CIDRs": []
+            },
+            {
+                "Protocol": "tcp",
+                "From": 3000,
+                "To": 3000,
+                "Groups": [
+                    "sg-042b611cbf4fb8e8b"
+                ],
+                "CIDRs": []
+            },
+            {
+                "Protocol": "tcp",
+                "From": 5001,
+                "To": 5001,
+                "Groups": [
+                    "sg-042b611cbf4fb8e8b"
+                ],
+                "CIDRs": []
+            }
+        ]
+    },
+    {
+        "Name": "paymentswitch-api-sg",
+        "ID": "sg-002eab3704e8d2c28",
+        "Ingress": [
+            {
+                "Protocol": "tcp",
+                "From": 8080,
+                "To": 8080,
+                "Groups": [
+                    "sg-06255f481fdcf38db"
+                ],
+                "CIDRs": []
+            },
+            {
+                "Protocol": "tcp",
+                "From": 5001,
+                "To": 5001,
+                "Groups": [
+                    "sg-002eab3704e8d2c28"
+                ],
+                "CIDRs": []
+            }
+        ]
+    },
+    {
+        "Name": "paymentswitch-alb-sg",
+        "ID": "sg-07feb5686a734b145",
+        "Ingress": [
+            {
+                "Protocol": "tcp",
+                "From": 80,
+                "To": 80,
+                "Groups": [],
+                "CIDRs": [
+                    "0.0.0.0/0"
+                ]
+            },
+            {
+                "Protocol": "tcp",
+                "From": 443,
+                "To": 443,
+                "Groups": [],
+                "CIDRs": [
+                    "0.0.0.0/0"
+                ]
+            }
+        ]
+    }
+]
+emma@EmmyLite:~/CloudMaxta/Payment-switch$
