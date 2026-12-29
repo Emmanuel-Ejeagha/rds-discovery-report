@@ -1,0 +1,220 @@
+emma@EmmyLite:~/CloudMaxta/Payment-switch$ echo "===== RABBITMQ CLUSTER OPTIONS ====="
+
+aws mq describe-broker-instance-options \
+  --region us-east-1 \
+  --engine-type RABBITMQ \
+  --max-results 100 \
+  --query "BrokerInstanceOptions[?contains(SupportedDeploymentModes, 'CLUSTER_MULTI_AZ')].{Instance:HostInstanceType,Storage:StorageType,Modes:SupportedDeploymentModes,Versions:SupportedEngineVersions}" \
+  --output json
+===== RABBITMQ CLUSTER OPTIONS =====
+[
+    {
+        "Instance": "mq.m5.2xlarge",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m5.4xlarge",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m5.large",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m5.xlarge",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m7g.12xlarge",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "4.3",
+            "4.2",
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m7g.16xlarge",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "4.3",
+            "4.2",
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m7g.2xlarge",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "4.3",
+            "4.2",
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m7g.4xlarge",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "4.3",
+            "4.2",
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m7g.8xlarge",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "4.3",
+            "4.2",
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m7g.large",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "4.3",
+            "4.2",
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m7g.medium",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "4.3",
+            "4.2",
+            "3.13"
+        ]
+    },
+    {
+        "Instance": "mq.m7g.xlarge",
+        "Storage": "ebs",
+        "Modes": [
+            "SINGLE_INSTANCE",
+            "CLUSTER_MULTI_AZ"
+        ],
+        "Versions": [
+            "4.3",
+            "4.2",
+            "3.13"
+        ]
+    }
+]
+emma@EmmyLite:~/CloudMaxta/Payment-switch$ echo "===== RDS MULTI-AZ CLUSTER CLASS CHECK ====="
+
+aws rds describe-orderable-db-instance-options \
+  --region us-east-1 \
+  --engine postgres \
+  --db-instance-class db.m6gd.large \
+  --engine-version 18.7 \
+  --query 'OrderableDBInstanceOptions[].{Class:DBInstanceClass,Version:EngineVersion,MultiAZ:MultiAZCapable,AZs:AvailabilityZones[].Name}' \
+  --output json
+===== RDS MULTI-AZ CLUSTER CLASS CHECK =====
+[
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.7",
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.7",
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.7",
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.7",
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    }
+]
+emma@EmmyLite:~/CloudMaxta/Payment-switch$
