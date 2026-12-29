@@ -1,0 +1,227 @@
+emma@EmmyLite:~/CloudMaxta/Payment-switch$ echo "=== Dockerfiles ==="
+find . -name Dockerfile -not -path './.git/*' -print
+
+echo "=== Frontend API URL references ==="
+grep -RIn \
+  --exclude-dir=node_modules \
+  --exclude-dir=.next \
+  --exclude-dir=.git \
+  'NEXT_PUBLIC_API_URL' apps
+
+echo "=== Nginx configuration ==="
+find infra/aws/nginx -maxdepth 3 -type f -print
+=== Dockerfiles ===
+./src/Services/Notification/Notification.API/Dockerfile
+./src/Services/Settlement/Settlement.API/Dockerfile
+./src/Services/Merchant/Merchant.API/Dockerfile
+./src/Services/Identity/Identity.API/Dockerfile
+./src/Services/Payment/Payment.API/Dockerfile
+./src/Services/Ledger/Ledger.API/Dockerfile
+./infra/aws/nginx/Dockerfile
+./apps/admin/Dockerfile
+./apps/merchant/Dockerfile
+=== Frontend API URL references ===
+apps/admin/src/lib/server-url.ts:4: * Browsers reach the stack through nginx (`NEXT_PUBLIC_API_URL`), but route
+apps/admin/src/lib/server-url.ts:9: * - otherwise `NEXT_PUBLIC_API_URL` (local `next dev`, tests).
+apps/admin/src/lib/server-url.ts:13:  const base = process.env.INTERNAL_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? ""
+apps/admin/src/components/layout/sidebar.tsx:84:          `${process.env.NEXT_PUBLIC_API_URL}/notification/hubs/payment-notifications`,
+apps/admin/src/__tests__/proxy-route.test.ts:23:  const originalEnv = process.env.NEXT_PUBLIC_API_URL
+apps/admin/src/__tests__/proxy-route.test.ts:25:    process.env.NEXT_PUBLIC_API_URL = "http://upstream.example.com"
+apps/admin/src/__tests__/proxy-route.test.ts:31:    process.env.NEXT_PUBLIC_API_URL = originalEnv
+apps/admin/src/__tests__/server-url.test.ts:12:  const originalPublic = process.env.NEXT_PUBLIC_API_UR
+apps/admin/src/__tests__/server-url.test.ts:17:    process.env.NEXT_PUBLIC_API_URL = originalPublic
+apps/admin/src/__tests__/server-url.test.ts:22:    process.env.NEXT_PUBLIC_API_URL = "http://localhost"
+apps/admin/src/__tests__/server-url.test.ts:28:    process.env.NEXT_PUBLIC_API_URL = "http://localhost"
+apps/admin/src/app/(auth)/reset-password/page.tsx:53:        `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/reset-password`,
+apps/admin/src/app/(auth)/forgot-password/page.tsx:34:        `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/forgot-password`,
+apps/admin/src/app/api/proxy/[...path]/route.ts:7:  if (!process.env.INTERNAL_API_URL && !process.env.NEXT_PUBLIC_API_URL) {
+apps/admin/.env.development:3:NEXT_PUBLIC_API_URL=http://localhost
+apps/admin/.env.production.example:3:# NEXT_PUBLIC_API_URL as a build/run-time secret in CI/CD. It is inlined at
+apps/admin/.env.production.example:5:NEXT_PUBLIC_API_URL=https://paymentswitch.example.com
+apps/admin/Dockerfile:13:ARG NEXT_PUBLIC_API_URL
+apps/admin/Dockerfile:14:ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+apps/merchant/src/lib/server-url.ts:4: * Browsers reach the stack through nginx (`NEXT_PUBLIC_API_URL`), but that
+apps/merchant/src/lib/server-url.ts:11:  const base = process.env.INTERNAL_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? ""
+apps/merchant/src/components/use-notifications.ts:42:          `${process.env.NEXT_PUBLIC_API_URL}/notification/hubs/payment-notifications`,
+apps/merchant/src/__tests__/proxy-route.test.ts:23:  const originalEnv = process.env.NEXT_PUBLIC_API_URL
+apps/merchant/src/__tests__/proxy-route.test.ts:25:    process.env.NEXT_PUBLIC_API_URL = "http://upstream.example.com"
+apps/merchant/src/__tests__/proxy-route.test.ts:31:    process.env.NEXT_PUBLIC_API_URL = originalEnv
+apps/merchant/src/__tests__/server-url.test.ts:12:  const originalPublic = process.env.NEXT_PUBLIC_API_URL
+apps/merchant/src/__tests__/server-url.test.ts:17:    process.env.NEXT_PUBLIC_API_URL = originalPublic
+apps/merchant/src/__tests__/server-url.test.ts:22:    process.env.NEXT_PUBLIC_API_URL = "http://localhost"
+apps/merchant/src/__tests__/server-url.test.ts:28:    process.env.NEXT_PUBLIC_API_URL = "http://localhost"
+apps/merchant/src/__tests__/use-notifications.test.tsx:30:    process.env.NEXT_PUBLIC_API_URL = "http://localhost"
+apps/merchant/src/app/(auth)/register/page.tsx:99:        `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/resend-verification`,
+apps/merchant/src/app/(auth)/register/page.tsx:137:        `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/register`,
+apps/merchant/src/app/(auth)/register/page.tsx:174:        `${process.env.NEXT_PUBLIC_API_URL}/merchant/api/v1/merchants`,
+apps/merchant/src/app/(auth)/reset-password/page.tsx:53:        `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/reset-password`,
+apps/merchant/src/app/(auth)/verify-email/page.tsx:59:          `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/verify-email`,
+apps/merchant/src/app/(auth)/verify-email/page.tsx:99:        `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/resend-verification`,
+apps/merchant/src/app/(auth)/forgot-password/page.tsx:39:        `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/forgot-password`,
+apps/merchant/src/app/api/proxy/[...path]/route.ts:7:  if (!process.env.INTERNAL_API_URL && !process.env.NEXT_PUBLIC_API_URL) {
+apps/merchant/src/app/(dashboard)/dashboard/page.tsx:159:        `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/resend-verification`,
+apps/merchant/src/app/(dashboard)/onboarding/page.tsx:149:        `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/resend-verification`,
+apps/merchant/src/app/(dashboard)/api-keys/page.tsx:95:        `${process.env.NEXT_PUBLIC_API_URL}/identity/api/v1/auth/resend-verification`,
+apps/merchant/src/app/checkout/[code]/page.tsx:111:        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/payment/v1/checkout/links/${code}`)
+apps/merchant/src/app/checkout/[code]/page.tsx:162:      const tokenRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/payment/v1/checkout/links/${code}/tokenize`, {
+apps/merchant/src/app/checkout/[code]/page.tsx:181:      const payRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/payment/v1/checkout/links/${code}/pay`, {
+apps/merchant/.env.development:3:NEXT_PUBLIC_API_URL=http://localhost
+apps/merchant/.env.production.example:3:# NEXT_PUBLIC_API_URL as a build/run-time secret in CI/CD. It is inlined at
+apps/merchant/.env.production.example:5:NEXT_PUBLIC_API_URL=https://paymentswitch.example.com
+apps/merchant/Dockerfile:13:ARG NEXT_PUBLIC_API_URL
+apps/merchant/Dockerfile:14:ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+=== Nginx configuration ===
+infra/aws/nginx/nginx.conf
+infra/aws/nginx/server.conf
+infra/aws/nginx/Dockerfile
+emma@EmmyLite:~/CloudMaxta/Payment-switch$ echo "=== Nginx configuration contents ==="
+find infra/aws/nginx -type f \
+  \( -name '*.conf' -o -name '*.template' \) \
+  -exec sh -c 'echo "--- $1"; sed -n "1,240p" "$1"' _ {} \;
+=== Nginx configuration contents ===
+--- infra/aws/nginx/nginx.conf
+events {
+    worker_connections 1024;
+}
+
+http {
+    # On ECS Fargate the VPC Route 53 Resolver is the VPC CIDR base + 2
+    # (10.20.0.2 for this plan's 10.20.0.0/16; Docker's 127.0.0.11 does not
+    # exist here). Cloud Map service names below change IPs when tasks are
+    # replaced, so keep a short TTL and variable proxy_pass. If you change the
+    # VPC CIDR, update this resolver and allow UDP/TCP 53 to the new VPC range.
+    resolver 10.20.0.2 valid=10s ipv6=off;
+
+    # ALB terminates TLS and sends X-Forwarded-Proto: https. Preserve it for
+    # the upstreams (cookie Secure flag, link building); fall back to $scheme
+    # if a request reaches nginx without the header.
+    map $http_x_forwarded_proto $forwarded_proto {
+        default $http_x_forwarded_proto;
+        ""      $scheme;
+    }
+
+    include /etc/nginx/conf.d/*.conf;
+}
+--- infra/aws/nginx/server.conf
+# AWS/Fargate nginx server block (behind an internet-facing ALB).
+#
+# Parity with infra/nginx/http/server.conf, with three intentional changes:
+#   1. Upstreams are Cloud Map FQDNs (<service>.paymentswitch.local) resolved
+#      through the VPC DNS resolver configured in nginx.conf.
+#   2. X-Forwarded-Proto is preserved from the ALB (TLS terminates at ALB;
+#      nginx itself speaks HTTP on port 80).
+#   3. HSTS/security headers are added here because TLS is not terminated in
+#      this container.
+#
+# The ALB target group health check should hit /identity/health/live.
+
+server {
+    listen 80;
+    server_name _;
+
+    resolver 10.20.0.2 valid=10s ipv6=off;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # TASK-046: discovery/observability surfaces stay off the public ingress.
+    location ~ ^/(identity|merchant|payment|ledger|notification|settlement)/(swagger(/.*)?|v[0-9.]+/swagger\.json|metrics|hangfire(/.*)?)$ {
+        return 404;
+    }
+
+    # Merchant portal at the root, admin portal at /admin.
+    location /admin {
+        set $admin_upstream admin-web.paymentswitch.local;
+        proxy_pass http://$admin_upstream:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $http_connection;
+    }
+
+    location / {
+        set $merchant_upstream merchant-web.paymentswitch.local;
+        proxy_pass http://$merchant_upstream:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $http_connection;
+    }
+
+    location /identity/ {
+        set $identity_upstream identity-api.paymentswitch.local;
+        rewrite ^/identity/(.*)$ /$1 break;
+        proxy_pass http://$identity_upstream:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    }
+
+    location /merchant/ {
+        set $merchant_api_upstream merchant-api.paymentswitch.local;
+        rewrite ^/merchant/(.*)$ /$1 break;
+        proxy_pass http://$merchant_api_upstream:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    }
+
+    location /payment/ {
+        set $payment_upstream payment-api.paymentswitch.local;
+        rewrite ^/payment/(.*)$ /$1 break;
+        proxy_pass http://$payment_upstream:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    }
+
+    location /ledger/ {
+        set $ledger_upstream ledger-api.paymentswitch.local;
+        rewrite ^/ledger/(.*)$ /$1 break;
+        proxy_pass http://$ledger_upstream:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    }
+
+    location /notification/ {
+        set $notification_upstream notification-api.paymentswitch.local;
+        rewrite ^/notification/(.*)$ /$1 break;
+        proxy_pass http://$notification_upstream:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $http_connection;
+    }
+
+    location /settlement/ {
+        set $settlement_upstream settlement-api.paymentswitch.local;
+        rewrite ^/settlement/(.*)$ /$1 break;
+        proxy_pass http://$settlement_upstream:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    }
+}
+emma@EmmyLite:~/CloudMaxta/Payment-switch$
