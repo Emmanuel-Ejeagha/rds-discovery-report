@@ -1,0 +1,5762 @@
+emma@EmmyLite:/mnt/c/Program Files/Git$ docker --version
+docker compose version
+docker info
+Docker version 29.2.1, build a5c7197
+Docker Compose version v5.0.2
+Client:
+ Version:    29.2.1
+ Context:    default
+ Debug Mode: false
+ Plugins:
+  agent: create or run AI agents (Docker Inc.)
+    Version:  v1.27.1
+    Path:     /usr/local/lib/docker/cli-plugins/docker-agent
+  ai: Docker AI Agent - Ask Gordon (Docker Inc.)
+    Version:  v1.18.0
+    Path:     /usr/local/lib/docker/cli-plugins/docker-ai
+  buildx: Docker Buildx (Docker Inc.)
+    Version:  v0.31.1-desktop.1
+    Path:     /usr/local/lib/docker/cli-plugins/docker-buildx
+  compose: Docker Compose (Docker Inc.)
+    Version:  v5.0.2
+    Path:     /usr/local/lib/docker/cli-plugins/docker-compose
+  debug: Get a shell into any image or container (Docker Inc.)
+    Version:  0.0.47
+    Path:     /usr/local/lib/docker/cli-plugins/docker-debug
+  desktop: Docker Desktop commands (Docker Inc.)
+    Version:  v0.3.0
+    Path:     /usr/local/lib/docker/cli-plugins/docker-desktop
+  extension: Manages Docker extensions (Docker Inc.)
+    Version:  v0.2.31
+    Path:     /usr/local/lib/docker/cli-plugins/docker-extension
+  init: Creates Docker-related starter files for your project (Docker Inc.)
+    Version:  v1.4.0
+    Path:     /usr/local/lib/docker/cli-plugins/docker-init
+  mcp: Docker MCP Plugin (Docker Inc.)
+    Version:  v0.40.1
+    Path:     /usr/local/lib/docker/cli-plugins/docker-mcp
+  model: Docker Model Runner (Docker Inc.)
+    Version:  v1.1.1
+    Path:     /usr/local/lib/docker/cli-plugins/docker-model
+  offload: Docker Offload (Docker Inc.)
+    Version:  v0.5.56
+    Path:     /usr/local/lib/docker/cli-plugins/docker-offload
+  pass: Docker Pass Secrets Manager Plugin (beta) (Docker Inc.)
+    Version:  v0.0.24
+    Path:     /usr/local/lib/docker/cli-plugins/docker-pass
+  sandbox:  (Docker Inc.)
+    Version:  v0.12.0
+    Path:     /usr/local/lib/docker/cli-plugins/docker-sandbox
+  sbom: View the packaged-based Software Bill Of Materials (SBOM) for an image (Anchore Inc.)
+    Version:  0.6.0
+    Path:     /usr/local/lib/docker/cli-plugins/docker-sbom
+  scout: Docker Scout (Docker Inc.)
+    Version:  v1.20.0
+    Path:     /usr/local/lib/docker/cli-plugins/docker-scout
+
+Server:
+ Containers: 31
+  Running: 20
+  Paused: 0
+  Stopped: 11
+ Images: 67
+ Server Version: 29.2.1
+ Storage Driver: overlayfs
+  driver-type: io.containerd.snapshotter.v1
+ Logging Driver: json-file
+ Cgroup Driver: cgroupfs
+ Cgroup Version: 2
+ Plugins:
+  Volume: local
+  Network: bridge host ipvlan macvlan null overlay
+  Log: awslogs fluentd gcplogs gelf journald json-file local splunk syslog
+ CDI spec directories:
+  /etc/cdi
+  /var/run/cdi
+ Discovered Devices:
+  cdi: docker.com/gpu=webgpu
+ Swarm: inactive
+ Runtimes: io.containerd.runc.v2 nvidia runc
+ Default Runtime: runc
+ Init Binary: docker-init
+ containerd version: dea7da592f5d1d2b7755e3a161be07f43fad8f75
+ runc version: v1.3.4-0-gd6d73eb8
+ init version: de40ad0
+ Security Options:
+  seccomp
+   Profile: builtin
+  cgroupns
+ Kernel Version: 6.18.58.1-microsoft-standard-WSL2
+ Operating System: Docker Desktop (containerized)
+ OSType: linux
+ Architecture: x86_64
+ CPUs: 8
+ Total Memory: 15.56GiB
+ Name: docker-desktop
+ ID: 17197a23-2f1d-4b5a-890b-176614944bb2
+ Docker Root Dir: /var/lib/docker
+ Debug Mode: false
+ HTTP Proxy: http.docker.internal:3128
+ HTTPS Proxy: http.docker.internal:3128
+ No Proxy: hubproxy.docker.internal
+ Labels:
+  com.docker.desktop.address=unix:///var/run/docker-cli.sock
+ Experimental: false
+ Insecure Registries:
+  hubproxy.docker.internal:5555
+  ::1/128
+  127.0.0.0/8
+ Live Restore Enabled: false
+ Firewall Backend: iptables
+
+emma@EmmyLite:/mnt/c/Program Files/Git$
+emma@EmmyLite:/mnt/c/Program Files/Git$ cd ~/CloudMaxta/paymentswitch-aws
+
+cat > 02-rds-discovery.sh <<'EOF'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+export AWS_REGION="us-east-1"
+export AWS_DEFAULT_REGION="$AWS_REGION"
+
+aws_retry() {
+    local attempt=1
+    local max_attempts=3
+
+    until "$@"; do
+        if (( attempt >= max_attempts )); then
+            echo "Command failed after $max_attempts attempts."
+            return 1
+        fi
+
+        echo "AWS API request failed. Retrying in 5 seconds..."
+        sleep 5
+        ((attempt += 1))
+    done
+}
+
+echo "1. PostgreSQL engine versions"
+
+aws_retry aws rds describe-db-engine-versions \
+    --engine postgres \
+    --query 'DBEngineVersions[].EngineVersion' \
+    --output json \
+    --no-cli-pager
+
+echo
+echo "2. Multi-AZ cluster options: db.m6gd.large"
+
+aws_retry aws rds describe-orderable-db-instance-options \
+    --engine postgres \
+    --db-instance-class db.m6gd.large \
+    --query 'OrderableDBInstanceOptions[].{
+        Class:DBInstanceClass,
+        Version:EngineVersion,
+        SupportsClusters:SupportsClusters,
+        MultiAZ:MultiAZCapable,
+        AZs:AvailabilityZones[].Name
+    }' \
+    --output json \
+    --no-cli-pager
+
+echo
+echo "3. Multi-AZ cluster options: db.m6gd.xlarge"
+
+aws_retry aws rds describe-orderable-db-instance-options \
+    --engine postgres \
+    --db-instance-class db.m6gd.xlarge \
+    --query 'OrderableDBInstanceOptions[].{
+        Class:DBInstanceClass,
+        Version:EngineVersion,
+        SupportsClusters:SupportsClusters,
+        MultiAZ:MultiAZCapable,
+        AZs:AvailabilityZones[].Name
+    }' \
+    --output json \
+    --no-cli-pager
+
+echo
+echo "4. Multi-AZ cluster options: db.r6gd.large"
+
+aws_retry aws rds describe-orderable-db-instance-options \
+    --engine postgres \
+    --db-instance-class db.r6gd.large \
+    --query 'OrderableDBInstanceOptions[].{
+        Class:DBInstanceClass,
+        Version:EngineVersion,
+        SupportsClusters:SupportsClusters,
+        MultiAZ:MultiAZCapable,
+        AZs:AvailabilityZones[].Name
+    }' \
+    --output json \
+    --no-cli-pager
+
+echo
+echo "RDS discovery completed. No resources were created or modified."
+EOF
+
+chmod +x 02-rds-discovery.sh
+
+./02-rds-discovery.sh | tee rds-discovery-report.txt
+1. PostgreSQL engine versions
+[
+    "11.22-rds.20241121",
+    "11.22-rds.20250220",
+    "11.22-rds.20250508",
+    "11.22-rds.20250814",
+    "11.22-rds.20251114",
+    "11.22-rds.20260224",
+    "11.22-rds.20260514",
+    "11.22-rds.20260822",
+    "11.22-rds.20261202",
+    "12.22",
+    "12.22-rds.20250220",
+    "12.22-rds.20250508",
+    "12.22-rds.20250814",
+    "12.22-rds.20251114",
+    "12.22-rds.20260224",
+    "12.22-rds.20260514",
+    "12.22-rds.20260820",
+    "12.22-rds.20261113",
+    "13.23",
+    "13.23-rds.20260224",
+    "13.23-rds.20260514",
+    "13.23-rds.20260819",
+    "13.23-rds.20261112",
+    "14.20",
+    "14.21",
+    "14.22",
+    "14.23",
+    "14.24",
+    "14.25",
+    "15.15",
+    "15.16",
+    "15.17",
+    "15.18",
+    "15.19",
+    "15.20",
+    "16.11",
+    "16.12",
+    "16.13",
+    "16.14",
+    "16.15",
+    "16.16",
+    "17.7",
+    "17.8",
+    "17.9",
+    "17.10",
+    "17.11",
+    "17.12",
+    "18.1",
+    "18.2",
+    "18.3",
+    "18.4",
+    "18.6",
+    "18.7"
+]
+
+2. Multi-AZ cluster options: db.m6gd.large
+[
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.20",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.21",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.21",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.21",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.21",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.22",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.22",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.22",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.22",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.23",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.24",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.24",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.24",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.24",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.25",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.25",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.25",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "14.25",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.15",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.16",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.17",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.17",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.17",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.17",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.18",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.18",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.18",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.18",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.19",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.19",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.19",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.19",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.20",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "15.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.11",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.12",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.13",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.13",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.13",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.13",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.14",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.14",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.14",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.14",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.15",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.16",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "16.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.7",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.8",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.8",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.8",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.8",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.9",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.9",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.9",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.9",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.10",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.10",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.10",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.10",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.11",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.12",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "17.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.1",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.1",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.1",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.1",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.2",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.2",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.2",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.2",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.3",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.3",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.3",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.3",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.4",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.4",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.4",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.4",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.6",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.6",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.6",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.6",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.7",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.large",
+        "Version": "18.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    }
+]
+
+3. Multi-AZ cluster options: db.m6gd.xlarge
+[
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.20",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.21",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.21",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.21",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.21",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.22",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.22",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.22",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.22",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.23",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.24",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.24",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.24",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.24",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.25",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.25",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.25",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "14.25",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.15",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.16",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.17",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.17",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.17",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.17",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.18",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.18",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.18",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.18",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.19",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.19",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.19",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.19",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.20",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "15.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.11",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.12",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.13",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.13",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.13",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.13",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.14",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.14",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.14",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.14",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.15",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.16",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "16.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.7",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.8",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.8",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.8",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.8",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.9",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.9",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.9",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.9",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.10",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.10",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.10",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.10",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.11",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.12",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "17.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.1",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.1",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.1",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.1",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.2",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.2",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.2",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.2",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.3",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.3",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.3",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.3",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.4",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.4",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.4",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.4",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.6",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.6",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.6",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.6",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.7",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.m6gd.xlarge",
+        "Version": "18.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    }
+]
+
+4. Multi-AZ cluster options: db.r6gd.large
+[
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260224",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260514",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20260819",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "13.23-rds.20261112",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.20",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.21",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.21",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.21",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.21",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.22",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.22",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.22",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.22",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.23",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.23",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.24",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.24",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.24",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.24",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.25",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.25",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.25",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "14.25",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.15",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.16",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.17",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.17",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.17",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.17",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.18",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.18",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.18",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.18",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.19",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.19",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.19",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.19",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.20",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "15.20",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.11",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.12",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.13",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.13",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.13",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.13",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.14",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.14",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.14",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.14",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.15",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.15",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.16",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "16.16",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.7",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.8",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.8",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.8",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.8",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.9",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.9",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.9",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.9",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.10",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.10",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.10",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.10",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.11",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.11",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.12",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "17.12",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.1",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.1",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.1",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.1",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.2",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.2",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.2",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.2",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.3",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.3",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.3",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.3",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.4",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.4",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.4",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.4",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.6",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.6",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.6",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.6",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.7",
+        "SupportsClusters": false,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    },
+    {
+        "Class": "db.r6gd.large",
+        "Version": "18.7",
+        "SupportsClusters": true,
+        "MultiAZ": true,
+        "AZs": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c",
+            "us-east-1d",
+            "us-east-1f"
+        ]
+    }
+]
+
+RDS discovery completed. No resources were created or modified.
+emma@EmmyLite:~/CloudMaxta/paymentswitch-aws$ docker context ls
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+docker compose version
+NAME            DESCRIPTION                               DOCKER ENDPOINT
+  ERROR
+default *       Current DOCKER_HOST based configuration   unix:///var/run/docker.sock
+
+desktop-linux   Docker Desktop                            npipe:////./pipe/dockerDesktopLinuxEngine
+
+NAMES                              STATUS                   PORTS
+paymentswitch-admin-web-1          Up 8 minutes (healthy)   3001/tcp
+paymentswitch-merchant-web-1       Up 8 minutes (healthy)   3000/tcp
+paymentswitch-identity-api-1       Up 8 minutes (healthy)   127.0.0.1:5146->8080/tcp
+paymentswitch-notification-api-1   Up 8 minutes (healthy)   127.0.0.1:5281->8080/tcp
+paymentswitch-settlement-api-1     Up 8 minutes (healthy)   127.0.0.1:5392->8080/tcp
+paymentswitch-ledger-api-1         Up 8 minutes (healthy)   127.0.0.1:5320->8080/tcp
+paymentswitch-payment-api-1        Up 8 minutes (healthy)   127.0.0.1:5118->8080/tcp
+paymentswitch-merchant-api-1       Up 8 minutes (healthy)   127.0.0.1:5237->8080/tcp
+paymentswitch-nginx-1              Up 8 minutes (healthy)   0.0.0.0:80->80/tcp, [::]:80->80/tcp
+paymentswitch-rabbitmq-1           Up 8 minutes (healthy)   127.0.0.1:5672->5672/tcp, 127.0.0.1:15672->15672/tcp, 127.0.0.1:15692->15692/tcp
+paymentswitch-backup-1             Up 8 minutes             5432/tcp
+paymentswitch-grafana-1            Up 8 minutes (healthy)   3000/tcp
+paymentswitch-postgres-1           Up 8 minutes (healthy)   5432/tcp
+paymentswitch-prometheus-1         Up 8 minutes (healthy)   9090/tcp
+paymentswitch-alertmanager-1       Up 8 minutes (healthy)   9093/tcp
+paymentswitch-redis-1              Up 8 minutes (healthy)   6379/tcp
+paymentswitch-jaeger-1             Up 8 minutes (healthy)   4317-4318/tcp, 5775/udp, 5778/tcp, 9411/tcp, 14250/tcp, 14268/tcp, 16686/tcp, 6831-6832/udp
+kind-cloud-provider                Up 8 minutes             2375-2376/tcp
+kind-registry-mirror               Up 8 minutes
+desktop-control-plane              Up 8 minutes             127.0.0.1:61108->6443/tcp
+Docker Compose version v5.0.2
+emma@EmmyLite:~/CloudMaxta/paymentswitc
