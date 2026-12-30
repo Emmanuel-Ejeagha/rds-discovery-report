@@ -1,0 +1,153 @@
+emma@EmmyLite:~/CloudMaxta/Payment-switch$ aws rds create-db-cluster \
+  --region us-east-1 \
+  --db-cluster-identifier paymentswitch-prod-db \
+  --engine postgres \
+  --engine-version 18.7 \
+  --db-cluster-instance-class db.m6gd.large \
+  --master-username psadmin \
+  --manage-master-user-password \
+  --database-name paymentswitch \
+  --port 5432 \
+  --db-subnet-group-name paymentswitch-prod-db-subnets \
+  --vpc-security-group-ids sg-0da2e8bc2fdb9d9e1 \
+  --allocated-storage 100 \
+  --storage-type gp3 \
+  --backup-retention-period 1 \
+  --no-publicly-accessible \
+  --enable-cloudwatch-logs-exports postgresql \
+  --copy-tags-to-snapshot \
+  --deletion-protection \
+  --tags Key=Project,Value=PaymentSwitch Key=Environment,Value=Production
+{
+    "DBCluster": {
+        "AllocatedStorage": 100,
+        "AvailabilityZones": [
+            "us-east-1a",
+            "us-east-1b",
+            "us-east-1c"
+        ],
+        "BackupRetentionPeriod": 1,
+        "DatabaseName": "paymentswitch",
+        "DBClusterIdentifier": "paymentswitch-prod-db",
+        "DBClusterParameterGroup": "default.postgres18",
+        "DBSubnetGroup": "paymentswitch-prod-db-subnets",
+        "Status": "creating",
+        "Endpoint": "paymentswitch-prod-db.cluster-csn8080601jo.us-east-1.rds.amazonaws.com",
+        "ReaderEndpoint": "paymentswitch-prod-db.cluster-ro-csn8080601jo.us-east-1.rds.amazonaws.com",
+        "MultiAZ": true,
+        "Engine": "postgres",
+        "EngineVersion": "18.7",
+        "Port": 5432,
+        "MasterUsername": "psadmin",
+        "PreferredBackupWindow": "06:52-07:22",
+        "PreferredMaintenanceWindow": "thu:03:28-thu:03:58",
+        "ReadReplicaIdentifiers": [],
+        "DBClusterMembers": [
+            {
+                "DBInstanceIdentifier": "paymentswitch-prod-db-instance-1",
+                "IsClusterWriter": false,
+                "DBClusterParameterGroupStatus": "in-sync",
+                "PromotionTier": 1
+            },
+            {
+                "DBInstanceIdentifier": "paymentswitch-prod-db-instance-2",
+                "IsClusterWriter": false,
+                "DBClusterParameterGroupStatus": "in-sync",
+                "PromotionTier": 1
+            },
+            {
+                "DBInstanceIdentifier": "paymentswitch-prod-db-instance-3",
+                "IsClusterWriter": false,
+                "DBClusterParameterGroupStatus": "in-sync",
+                "PromotionTier": 1
+            }
+        ],
+        "VpcSecurityGroups": [
+            {
+                "VpcSecurityGroupId": "sg-0da2e8bc2fdb9d9e1",
+                "Status": "active"
+            }
+        ],
+        "HostedZoneId": "Z2R2ITUGPM61AM",
+        "StorageEncrypted": true,
+        "KmsKeyId": "arn:aws:kms:us-east-1:382702030206:key/c9007caa-14bc-4538-878b-3508b9d64c1b",
+        "DbClusterResourceId": "cluster-VVCJKUVXR7MON37AH7MDFQ7D6I",
+        "DBClusterArn": "arn:aws:rds:us-east-1:382702030206:cluster:paymentswitch-prod-db",
+        "AssociatedRoles": [],
+        "IAMDatabaseAuthenticationEnabled": false,
+        "ClusterCreateTime": "2026-12-30T00:03:17.121000+00:00",
+        "PendingModifiedValues": {
+            "PendingCloudwatchLogsExports": {
+                "LogTypesToEnable": [
+                    "postgresql"
+                ]
+            }
+        },
+        "EngineMode": "provisioned",
+        "DBClusterInstanceClass": "db.m6gd.large",
+        "StorageType": "gp3",
+        "Iops": 3000,
+        "StorageThroughput": 125,
+        "PubliclyAccessible": false,
+        "AutoMinorVersionUpgrade": true,
+        "DeletionProtection": true,
+        "HttpEndpointEnabled": false,
+        "CopyTagsToSnapshot": true,
+        "CrossAccountClone": false,
+        "DomainMemberships": [],
+        "TagList": [
+            {
+                "Key": "Project",
+                "Value": "PaymentSwitch"
+            },
+            {
+                "Key": "Environment",
+                "Value": "Production"
+            }
+        ],
+        "NetworkType": "IPV4",
+        "MonitoringInterval": 0,
+        "DatabaseInsightsMode": "standard",
+        "PerformanceInsightsEnabled": false,
+        "MasterUserSecret": {
+            "SecretArn": "arn:aws:secretsmanager:us-east-1:382702030206:secret:rds!cluster-cf81731e-4888-4d8f-ae6a-02ceb54c4bdd-JLAq5R",
+            "SecretStatus": "creating",
+            "KmsKeyId": "arn:aws:kms:us-east-1:382702030206:key/35adc682-f3bb-4f64-ba16-16e2474f0a33"
+        },
+        "EngineLifecycleSupport": "open-source-rds-extended-support"
+    }
+}
+emma@EmmyLite:~/CloudMaxta/Payment-switch$ aws rds describe-db-clusters \
+  --region us-east-1 \
+  --db-cluster-identifier paymentswitch-prod-db \
+  --query 'DBClusters[0].{Status:Status,Engine:Engine,Version:EngineVersion,Class:DBClusterInstanceClass,Writer:Endpoint,Reader:ReaderEndpoint,Members:DBClusterMembers}' \
+  --output json
+{
+    "Status": "creating",
+    "Engine": "postgres",
+    "Version": "18.7",
+    "Class": "db.m6gd.large",
+    "Writer": "paymentswitch-prod-db.cluster-csn8080601jo.us-east-1.rds.amazonaws.com",
+    "Reader": "paymentswitch-prod-db.cluster-ro-csn8080601jo.us-east-1.rds.amazonaws.com",
+    "Members": [
+        {
+            "DBInstanceIdentifier": "paymentswitch-prod-db-instance-1",
+            "IsClusterWriter": false,
+            "DBClusterParameterGroupStatus": "in-sync",
+            "PromotionTier": 1
+        },
+        {
+            "DBInstanceIdentifier": "paymentswitch-prod-db-instance-2",
+            "IsClusterWriter": false,
+            "DBClusterParameterGroupStatus": "in-sync",
+            "PromotionTier": 1
+        },
+        {
+            "DBInstanceIdentifier": "paymentswitch-prod-db-instance-3",
+            "IsClusterWriter": false,
+            "DBClusterParameterGroupStatus": "in-sync",
+            "PromotionTier": 1
+        }
+    ]
+}
+emma@EmmyLite:~/CloudMaxta/Payment-switch$
